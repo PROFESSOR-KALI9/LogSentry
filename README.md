@@ -1,97 +1,117 @@
 # LogSentry
 
-A beginner Python project that reads and parses an authentication log file.
+A Python tool that parses authentication logs and detects suspicious login
+activity — repeated failed logins that can indicate a brute-force attack.
 
-## Project Description
+Built week by week during my remote cybersecurity internship at SkillMe
+(the "LogSentinel" project):
 
-LogSentry is my Week 1 cybersecurity internship project for SkillMe on the topic **"Reading and Parsing Log Files"**. It reads a sample authentication log line by line and pulls out the important details from each login attempt.
+- **Week 1 — Log Parsing Basics** ✅ approved
+- **Week 2 — Detecting Repeated Failed Logins** ✅
+- Week 3 — Real Log Formats and Alert Reports
+- Week 4 — Dashboard and Incident Summary
 
-## What the Project Does
+## Week 2: Detecting Repeated Failed Logins
 
-- Takes the log file path from the command line
-- Opens the log file safely and reads it line by line
-- Prints each line
-- Uses a regular expression with named groups to extract:
-  - timestamp
-  - username
-  - IP address
-  - login status (`SUCCESS` or `FAILED`)
-- Stores each successfully parsed line as a dictionary in a list
-- Skips malformed lines instead of crashing
-- Prints a summary with the total lines, successful logins, failed logins and malformed lines
+This week LogSentry got its first real detection rule.
 
-This project only parses logs and counts successful and failed authentication attempts. It does not detect attacks.
+### What it does
 
-## Technologies Used
-
-- Python 3
-- `re` module (regular expressions)
-- `argparse` module (command-line arguments)
-
-Only the Python standard library is used. There are no external dependencies.
-
-## Log Format
-
-Each valid line in `sample_auth.log` follows this format:
+- Groups `FAILED` login events **by username + IP** and **by IP alone**
+  (one IP trying many usernames is also suspicious)
+- Uses a **sliding time window** instead of counting the whole file —
+  for example, 5 failures within 10 minutes
+- **Threshold and window are configurable** from the command line
+- Prints clear alerts, one per burst:
 
 ```
-2026-12-01 09:15:22 username=sadiq ip=192.168.1.10 status=SUCCESS
+ALERT: 8 failed logins for user=admin from 203.0.113.77 within 10 minutes (starting 2026-12-14 09:10:00)
+ALERT: 6 failed logins for multiple users from 198.51.100.23 within 10 minutes (starting 2026-12-14 09:20:00)
 ```
 
-The sample file has 55 lines: 50 valid entries and 5 deliberately malformed lines that show how the script skips invalid entries.
+- Ships with `test_bruteforce.log`, a test log containing a brute-force
+  burst, a username-spraying attack, normal logins, spread-out failures
+  that should *not* alert, and malformed lines
+- Includes **unit tests** for the counting and window logic
 
-## How to Run
+### How to run
 
-1. Make sure Python 3 is installed.
-2. Open a terminal in the `LogSentry` folder.
-3. Run the script and pass the log file path.
-
-### Example Command
-
-```
+```bash
+python logsentry.py test_bruteforce.log
+python logsentry.py test_bruteforce.log --threshold 3 --window 5
 python logsentry.py sample_auth.log
 ```
 
 (On some systems, use `python3` instead of `python`.)
 
-To see help:
+### Example output
 
 ```
-python logsentry.py -h
-```
-
-## Example Output
-
-```
-2026-12-01 08:00:32 username=bob ip=192.168.1.34 status=FAILED
-2026-12-01 08:00:42 username=alice ip=192.168.1.50 status=SUCCESS
-...
-2026-12-01 08:02:51 username=alice status=SUCCESS
-  -> Skipped: malformed line
-...
-2026-12-01 08:24:42 username=edward ip=192.168.1.101 status=SUCCESS
-
 ========== LogSentry Summary ==========
-Log file:            sample_auth.log
-Total lines:         55
-Parsed entries:      50
-Successful logins:   32
-Failed logins:       18
-Malformed lines:     5
+Log file:            test_bruteforce.log
+Total lines:         29
+Parsed entries:      27
+Successful logins:   6
+Failed logins:       21
+Unique IP addresses: 8
+Malformed lines:     2
 =======================================
+
+Detection rule: >= 5 failed logins within 10 minutes
+2 alert(s) raised:
+  ALERT: 8 failed logins for user=admin from 203.0.113.77 within 10 minutes (starting 2026-12-14 09:10:00)
+  ALERT: 6 failed logins for multiple users from 198.51.100.23 within 10 minutes (starting 2026-12-14 09:20:00)
 ```
 
-## What I Learned
+### Run the tests
 
-- How to open and read a file safely line by line using `with open(...)`
-- How to write a regular expression with named groups to extract fields from text
-- How to store structured data as dictionaries in a list
-- How to handle malformed input without the program crashing
-- How to use `argparse` to accept a file path from the command line
-- Why authentication logs matter in cybersecurity for reviewing login activity
+```bash
+python -m unittest discover -s tests -v
+```
 
-## Legal and Ethical Note
+10 tests cover parsing, burst detection, below-threshold and spread-out
+failures, the window boundary, one-IP-many-users detection, configurable
+thresholds, and alert formatting.
 
-All logs in `sample_auth.log` are fictional. They were generated only for learning. The usernames are made up, the IP addresses are private addresses (`192.168.1.x`), and no real credentials, real public IP addresses or real system logs are used.
+## Week 1: Log Parsing Basics
 
-Scanning or attacking systems you do not own or have written permission to test is illegal, and this project uses only generated sample logs.
+The foundation: `logsentry.py` reads a sample authentication log line by
+line and extracts the timestamp, username, IP address and login status
+(`SUCCESS` / `FAILED`) using a regular expression with named groups.
+Malformed lines are skipped and counted instead of crashing the program,
+and a summary of successful, failed and malformed entries is printed.
+
+Log format:
+
+```
+2026-12-01 09:15:22 username=sadiq ip=192.168.1.10 status=SUCCESS
+```
+
+`sample_auth.log` has 55 lines: 50 valid entries and 5 deliberately
+malformed lines.
+
+## Technologies used
+
+- Python 3 (standard library only — `re`, `argparse`, `collections`,
+  `datetime`, `unittest`)
+- No external dependencies
+
+## What I learned
+
+- Why a sliding time window matters: counting failures over a whole file
+  flags normal users who mistype a password a few times a day, while a
+  window catches bursts that look like brute force
+- Grouping by IP alone catches username-spraying, not just attacks on one
+  account
+- Writing unit tests for detection logic, including boundary cases
+  (exactly at the threshold, exactly at the window edge)
+
+## Legal and ethical note
+
+All logs in this repository are fictional and generated only for learning.
+Usernames are made up and IP addresses are private (`192.168.1.x`) or from
+the documentation ranges reserved for examples (`198.51.100.x`,
+`203.0.113.x`). No real credentials or real system logs are used.
+
+Scanning or attacking systems you do not own or have written permission to
+test is illegal. This project only analyses generated sample logs.
