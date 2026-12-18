@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-12-18T09:26:12",
+  "files": [
+    "sample_auth.log",
+    "sample_web.log"
+  ],
+  "totals": {
+    "parsed_entries": 42,
+    "successful": 14,
+    "failed_or_refused": 28,
+    "malformed_lines": 3,
+    "unique_ips": 10,
+    "alerts": 3
+  },
+  "alerts": [
+    {
+      "kind": "failed_logins",
+      "username": "admin",
+      "ip": "203.0.113.77",
+      "count": 8,
+      "window_minutes": 10,
+      "first_seen": "2026-12-14 09:10:00",
+      "last_seen": "2026-12-14 09:14:19",
+      "paths": []
+    },
+    {
+      "kind": "failed_logins",
+      "username": null,
+      "ip": "198.51.100.23",
+      "count": 6,
+      "window_minutes": 10,
+      "first_seen": "2026-12-14 09:20:00",
+      "last_seen": "2026-12-14 09:24:30",
+      "paths": []
+    },
+    {
+      "kind": "web_401_403",
+      "username": null,
+      "ip": "203.0.113.99",
+      "count": 7,
+      "window_minutes": 10,
+      "first_seen": "2026-12-14 09:30:00",
+      "last_seen": "2026-12-14 09:33:44",
+      "paths": [
+        "/admin",
+        "/login",
+        "/wp-admin"
+      ]
+    }
+  ],
+  "top_offending_ips": [
+    {
+      "ip": "203.0.113.77",
+      "failed_or_refused": 8
+    },
+    {
+      "ip": "203.0.113.99",
+      "failed_or_refused": 7
+    },
+    {
+      "ip": "198.51.100.23",
+      "failed_or_refused": 6
+    },
+    {
+      "ip": "192.168.1.70",
+      "failed_or_refused": 5
+    },
+    {
+      "ip": "192.168.1.50",
+      "failed_or_refused": 2
+    }
+  ],
+  "timeline_by_hour": [
+    {
+      "hour": "2026-12-14 09:00",
+      "failed_or_refused": 23
+    },
+    {
+      "hour": "2026-12-14 10:00",
+      "failed_or_refused": 2
+    },
+    {
+      "hour": "2026-12-14 11:00",
+      "failed_or_refused": 3
+    }
+  ]
+}

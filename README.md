@@ -8,8 +8,62 @@ Built week by week during my remote cybersecurity internship at SkillMe
 
 - **Week 1 — Log Parsing Basics** ✅ approved
 - **Week 2 — Detecting Repeated Failed Logins** ✅
-- Week 3 — Real Log Formats and Alert Reports
+- **Week 3 — Real Log Formats and Alert Reports** ✅
 - Week 4 — Dashboard and Incident Summary
+
+## Week 3: Real Log Formats and Alert Reports
+
+LogSentry now reads the log formats real servers actually produce, not just
+the Week 1 sample format:
+
+- **Linux `auth.log` (sshd)** — `Failed password for invalid user admin from
+  203.0.113.77 ...` and `Accepted password for sadiq from ...` lines.
+  auth.log timestamps have no year, so `--year` supplies it (default 2026).
+- **Apache/Nginx access log** — `203.0.113.99 - - [14/Dec/2026:09:30:00
+  +0530] "POST /login HTTP/1.1" 401 ...` lines. Repeated **401/403**
+  responses from one IP are flagged with the same sliding-window rule as
+  failed SSH logins; normal 200/404 traffic does not alert.
+- **Malformed lines are skipped and counted**, never crash the tool —
+  real logs are messy.
+- **`report.json` and `report.html`** summarise the run: totals, every
+  alert, top offending IPs and an hourly timeline of failures.
+
+### How to run
+
+```bash
+python logsentry.py sample_auth.log sample_web.log --report-dir .
+```
+
+Example output:
+
+```
+========== LogSentry Summary ==========
+Log file(s):         sample_auth.log, sample_web.log
+Total lines:         45
+Parsed entries:      42
+Successful logins:   14
+Failed/refused:      28
+Unique IP addresses: 10
+Malformed lines:     3
+=======================================
+
+Detection rule: >= 5 failures within 10 minutes
+3 alert(s) raised:
+  ALERT: 8 failed logins for user=admin from 203.0.113.77 within 10 minutes (starting 2026-12-14 09:10:00)
+  ALERT: 6 failed logins for multiple users from 198.51.100.23 within 10 minutes (starting 2026-12-14 09:20:00)
+  ALERT: 7 refused (401/403) web requests from 203.0.113.99 within 10 minutes (starting 2026-12-14 09:30:00)
+
+Reports written: ./report.json, ./report.html
+```
+
+`sample_auth.log` and `sample_web.log` contain an SSH brute-force burst, a
+username-spraying attack, a web 401/403 burst, normal traffic, spread-out
+failures that should *not* alert, and malformed lines. 19 unit tests cover
+both parsers, the web detector and report generation:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Week 2: Detecting Repeated Failed Logins
 
@@ -93,7 +147,7 @@ malformed lines.
 ## Technologies used
 
 - Python 3 (standard library only — `re`, `argparse`, `collections`,
-  `datetime`, `unittest`)
+  `datetime`, `json`, `html`, `unittest`)
 - No external dependencies
 
 ## What I learned
@@ -105,6 +159,10 @@ malformed lines.
   account
 - Writing unit tests for detection logic, including boundary cases
   (exactly at the threshold, exactly at the window edge)
+- Real log formats are messy: auth.log omits the year, web logs bury the
+  status code mid-line, and malformed lines must be counted, not fatal
+- One detection rule can cover SSH failures and web 401/403 bursts if both
+  are normalised into the same event shape first
 
 ## Legal and ethical note
 

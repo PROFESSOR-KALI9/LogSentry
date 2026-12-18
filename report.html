@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>LogSentry Alert Report</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;color:#111}
+table{border-collapse:collapse;margin:1rem 0}td,th{border:1px solid #ccc;
+padding:.4rem .8rem;text-align:left}h1{font-size:1.4rem}</style></head>
+<body><h1>LogSentry Alert Report</h1>
+<p>Generated 2026-12-18T09:26:12 from
+sample_auth.log, sample_web.log</p>
+<p>Parsed entries: 42 ·
+Failed/refused: 28 ·
+Malformed lines skipped: 3 ·
+Alerts: 3</p>
+<h2>Alerts</h2><table><tr><th>Kind</th><th>User</th><th>IP</th>
+<th>Count</th><th>First seen</th></tr><tr><td>failed_logins</td><td>admin</td><td>203.0.113.77</td><td>8</td><td>2026-12-14 09:10:00</td></tr><tr><td>failed_logins</td><td>-</td><td>198.51.100.23</td><td>6</td><td>2026-12-14 09:20:00</td></tr><tr><td>web_401_403</td><td>-</td><td>203.0.113.99</td><td>7</td><td>2026-12-14 09:30:00</td></tr></table>
+<h2>Top offending IPs</h2><table><tr><th>IP</th>
+<th>Failed/refused</th></tr><tr><td>203.0.113.77</td><td>8</td></tr><tr><td>203.0.113.99</td><td>7</td></tr><tr><td>198.51.100.23</td><td>6</td></tr><tr><td>192.168.1.70</td><td>5</td></tr><tr><td>192.168.1.50</td><td>2</td></tr></table>
+<h2>Timeline (failed/refused per hour)</h2><table><tr><th>Hour</th>
+<th>Count</th></tr><tr><td>2026-12-14 09:00</td><td>23</td></tr><tr><td>2026-12-14 10:00</td><td>2</td></tr><tr><td>2026-12-14 11:00</td><td>3</td></tr></table>
+</body></html>
