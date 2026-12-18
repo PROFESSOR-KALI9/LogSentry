@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogSentry Dashboard</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #79c0ff;
+    --green: #3fb950; --red: #ff7b72; --orange: #ffa657;
+    --yellow: #e3b341; --purple: #d2a8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 1rem; }
+  .sub { color: var(--muted); margin: 0 0 1.5rem; }
+  .cards {
+    display: grid; gap: 1rem; margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .card, .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem 1.25rem;
+  }
+  .card .num { font-size: 2rem; font-weight: 700; }
+  .card .label { color: var(--muted); font-size: .85rem; margin-top: .25rem; }
+  .grid {
+    display: grid; gap: 1rem; margin-bottom: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+  .bar-row {
+    display: grid; grid-template-columns: 110px 1fr 40px; gap: .75rem;
+    align-items: center; margin: .45rem 0; font-size: .9rem;
+  }
+  .bar-track { background: #21262d; border-radius: 6px; height: 16px; }
+  .bar-fill { height: 100%; border-radius: 6px; background: var(--red); }
+  .chart {
+    display: flex; align-items: flex-end; gap: 1.5rem;
+    min-height: 180px; padding-top: 1rem;
+  }
+  .chart .col {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: .4rem;
+  }
+  .chart .stack {
+    width: 56px; display: flex; flex-direction: column-reverse;
+    border-radius: 6px 6px 0 0; overflow: hidden;
+  }
+  .chart .seg-failed { background: var(--red); }
+  .chart .seg-success { background: var(--green); }
+  .chart .hour { color: var(--muted); font-size: .8rem; text-align: center; }
+  .chart .val { font-size: .85rem; font-weight: 600; }
+  .legend { color: var(--muted); font-size: .85rem; margin-top: .75rem; }
+  .dot { display: inline-block; width: 10px; height: 10px;
+         border-radius: 3px; margin: 0 .3rem 0 .8rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td {
+    text-align: left; padding: .55rem .7rem;
+    border-bottom: 1px solid var(--border); vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  .badge {
+    display: inline-block; padding: .1rem .55rem; border-radius: 999px;
+    font-size: .78rem; font-weight: 700; text-transform: uppercase;
+  }
+  .sev-critical { background: #5a1a1a; color: #ffb4ab; }
+  .sev-high     { background: #4d2c00; color: var(--orange); }
+  .sev-medium   { background: #453a00; color: var(--yellow); }
+  .sev-low      { background: #1c2b3a; color: var(--accent); }
+  .evidence { color: var(--muted); }
+  #error {
+    display: none; background: #3a2a00; border: 1px solid var(--yellow);
+    color: #f5d97e; border-radius: 12px; padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem; line-height: 1.55;
+  }
+  code { background: #21262d; padding: .1rem .4rem; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <h1>🛡️ LogSentry Dashboard</h1>
+  <p class="sub" id="meta">Loading report.json…</p>
+
+  <div id="error"></div>
+
+  <section class="cards" id="cards"></section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Login activity by hour</h2>
+      <div class="chart" id="chart"></div>
+      <p class="legend">
+        <span class="dot" style="background:var(--red)"></span>Failed / refused
+        <span class="dot" style="background:var(--green)"></span>Successful
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>Top offending IPs</h2>
+      <div id="top-ips"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Alerts</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th><th>Kind</th><th>Source IP</th><th>User</th>
+          <th>Count</th><th>Window</th><th>First seen</th><th>Evidence</th>
+        </tr>
+      </thead>
+      <tbody id="alerts"></tbody>
+    </table>
+  </section>
+
+<script>
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+
+  function render(report) {
+    const t = report.totals;
+    document.getElementById("meta").textContent =
+      `Generated ${report.generated_at} from ${report.files.join(", ")}`;
+
+    const cards = [
+      [t.parsed_entries, "Total events", "var(--accent)"],
+      [t.successful, "Successful logins", "var(--green)"],
+      [t.failed_or_refused, "Failed / refused", "var(--red)"],
+      [t.alerts, "Alerts raised", "var(--orange)"],
+      [t.unique_ips, "Unique IPs", "var(--purple)"],
+      [t.malformed_lines, "Malformed lines skipped", "var(--muted)"],
+    ];
+    document.getElementById("cards").innerHTML = cards.map(
+      ([num, label, color]) =>
+        `<div class="card"><div class="num" style="color:${color}">${num}</div>` +
+        `<div class="label">${label}</div></div>`
+    ).join("");
+
+    // Stacked bar chart: failed (red) vs successful (green) per hour.
+    const hours = report.timeline_by_hour;
+    const maxTotal = Math.max(1, ...hours.map(h => h.total ?? h.failed_or_refused));
+    const maxBarPx = 150;
+    document.getElementById("chart").innerHTML = hours.map(h => {
+      const failed = h.failed_or_refused;
+      const success = h.successful ?? 0;
+      const fh = Math.round(failed / maxTotal * maxBarPx);
+      const sh = Math.round(success / maxTotal * maxBarPx);
+      return `<div class="col">
+        <div class="val">${failed + success}</div>
+        <div class="stack">
+          <div class="seg-failed" style="height:${fh}px"></div>
+          <div class="seg-success" style="height:${sh}px"></div>
+        </div>
+        <div class="hour">${esc(h.hour.slice(11))}<br>${esc(h.hour.slice(0, 10))}</div>
+      </div>`;
+    }).join("") || "<p>No activity in report.</p>";
+
+    const ips = report.top_offending_ips;
+    const maxIp = Math.max(1, ...ips.map(r => r.failed_or_refused));
+    document.getElementById("top-ips").innerHTML = ips.map(r =>
+      `<div class="bar-row"><span>${esc(r.ip)}</span>
+       <div class="bar-track"><div class="bar-fill"
+         style="width:${Math.round(r.failed_or_refused / maxIp * 100)}%"></div></div>
+       <span>${r.failed_or_refused}</span></div>`
+    ).join("") || "<p>No failed logins.</p>";
+
+    document.getElementById("alerts").innerHTML = report.alerts.map(a =>
+      `<tr>
+        <td><span class="badge sev-${esc(a.severity || "low")}">${esc(a.severity || "low")}</span></td>
+        <td>${esc(a.kind)}</td>
+        <td>${esc(a.ip)}</td>
+        <td>${esc(a.username || "multiple / —")}</td>
+        <td>${a.count}</td>
+        <td>${a.window_minutes} min</td>
+        <td>${esc(a.first_seen)}</td>
+        <td class="evidence">${esc(a.evidence || "")}</td>
+      </tr>`
+    ).join("") || '<tr><td colspan="8">No alerts 🎉</td></tr>';
+  }
+
+  fetch("report.json")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(render)
+    .catch(() => {
+      document.getElementById("meta").textContent = "";
+      const box = document.getElementById("error");
+      box.style.display = "block";
+      box.innerHTML =
+        "<strong>Could not load report.json.</strong><br>" +
+        "Browsers block <code>fetch()</code> on <code>file://</code> pages, " +
+        "so serve this folder over HTTP instead:<br><br>" +
+        "<code>python logsentry.py sample_auth.log sample_web.log --report-dir .</code><br>" +
+        "<code>python -m http.server 8000</code><br><br>" +
+        "then open <code>http://localhost:8000/dashboard.html</code>";
+    });
+</script>
+</body>
+</html>

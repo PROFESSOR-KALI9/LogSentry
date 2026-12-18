@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T09:26:12",
+  "generated_at": "2026-12-18T10:22:25",
   "files": [
     "sample_auth.log",
     "sample_web.log"
@@ -15,26 +15,31 @@
   "alerts": [
     {
       "kind": "failed_logins",
+      "severity": "high",
       "username": "admin",
       "ip": "203.0.113.77",
       "count": 8,
       "window_minutes": 10,
       "first_seen": "2026-12-14 09:10:00",
       "last_seen": "2026-12-14 09:14:19",
-      "paths": []
+      "paths": [],
+      "evidence": "8 failed logins for user=admin from 203.0.113.77 between 2026-12-14 09:10:00 and 2026-12-14 09:14:19"
     },
     {
       "kind": "failed_logins",
+      "severity": "medium",
       "username": null,
       "ip": "198.51.100.23",
       "count": 6,
       "window_minutes": 10,
       "first_seen": "2026-12-14 09:20:00",
       "last_seen": "2026-12-14 09:24:30",
-      "paths": []
+      "paths": [],
+      "evidence": "6 failed logins for multiple usernames from 198.51.100.23 between 2026-12-14 09:20:00 and 2026-12-14 09:24:30"
     },
     {
       "kind": "web_401_403",
+      "severity": "medium",
       "username": null,
       "ip": "203.0.113.99",
       "count": 7,
@@ -45,7 +50,8 @@
         "/admin",
         "/login",
         "/wp-admin"
-      ]
+      ],
+      "evidence": "7 refused (401/403) web requests from 203.0.113.99 to /admin, /login, /wp-admin between 2026-12-14 09:30:00 and 2026-12-14 09:33:44"
     }
   ],
   "top_offending_ips": [
@@ -72,16 +78,34 @@
   ],
   "timeline_by_hour": [
     {
+      "hour": "2026-12-14 08:00",
+      "failed_or_refused": 0,
+      "successful": 4,
+      "total": 4
+    },
+    {
       "hour": "2026-12-14 09:00",
-      "failed_or_refused": 23
+      "failed_or_refused": 23,
+      "successful": 5,
+      "total": 28
     },
     {
       "hour": "2026-12-14 10:00",
-      "failed_or_refused": 2
+      "failed_or_refused": 2,
+      "successful": 3,
+      "total": 5
     },
     {
       "hour": "2026-12-14 11:00",
-      "failed_or_refused": 3
+      "failed_or_refused": 3,
+      "successful": 0,
+      "total": 3
+    },
+    {
+      "hour": "2026-12-14 12:00",
+      "failed_or_refused": 0,
+      "successful": 2,
+      "total": 2
     }
   ]
 }

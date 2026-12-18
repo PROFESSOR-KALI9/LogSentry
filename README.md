@@ -9,7 +9,65 @@ Built week by week during my remote cybersecurity internship at SkillMe
 - **Week 1 — Log Parsing Basics** ✅ approved
 - **Week 2 — Detecting Repeated Failed Logins** ✅
 - **Week 3 — Real Log Formats and Alert Reports** ✅
-- Week 4 — Dashboard and Incident Summary
+- **Week 4 — Dashboard and Incident Summary** ✅
+
+## Run the whole tool
+
+```bash
+# 1. Analyse the sample logs and write report.json + report.html
+python logsentry.py sample_auth.log sample_web.log --report-dir .
+
+# 2. Serve the folder and open the dashboard
+python -m http.server 8000
+# then visit http://localhost:8000/dashboard.html
+
+# 3. Run all 25 unit tests
+python -m unittest discover -s tests -v
+```
+
+(On some systems, use `python3` instead of `python`. Only the Python 3
+standard library is used — no installs needed. The dashboard must be
+served over HTTP because browsers block `fetch()` on `file://` pages;
+opening `dashboard.html` directly shows instructions instead of data.)
+
+Useful options: `--threshold 5` (failures needed to alert),
+`--window 10` (sliding window in minutes), `--year 2026` (auth.log lines
+omit the year), `--report-dir .` (where to write the reports).
+
+## Screenshots
+
+**Week 4 — Dashboard** (`dashboard.html` reading `report.json`):
+
+![Week 4 dashboard demo](week4-demo.png)
+
+**Week 3 — Real log formats + alert reports:**
+
+![Week 3 demo](week3-demo.png)
+
+**Week 2 — Sliding-window brute-force detector:**
+
+![Week 2 demo](week2-demo.png)
+
+## Week 4: Dashboard and Incident Summary
+
+The final week turns the reports into something a human can read at a
+glance:
+
+- **`dashboard.html`** — a single-page dashboard (plain HTML/CSS/JS, no
+  libraries) that loads `report.json` and shows total events,
+  successful vs failed/refused logins, alerts raised, unique IPs, a
+  stacked bar chart of login activity by hour, top offending IPs, and
+  every alert with its severity, time window and evidence.
+- **Severity ratings** — each alert in `report.json`/`report.html` now
+  carries a severity from its burst size (≥15 critical, ≥8 high,
+  ≥5 medium) and a one-line evidence summary. The hourly timeline also
+  includes successful logins so the chart shows both sides.
+- **[`INCIDENT.md`](INCIDENT.md)** — an incident summary of what happened
+  in the sample logs on 14 Dec 2026 (three attacks in 25 minutes, none
+  successful), the impact, and the defences that would stop them:
+  account lockout, MFA, rate limiting, SSH hardening and monitoring.
+- 6 new unit tests for severity, evidence and the dashboard timeline —
+  **25 tests total, all passing**.
 
 ## Week 3: Real Log Formats and Alert Reports
 
@@ -163,6 +221,9 @@ malformed lines.
   status code mid-line, and malformed lines must be counted, not fatal
 - One detection rule can cover SSH failures and web 401/403 bursts if both
   are normalised into the same event shape first
+- A report nobody can read helps nobody: severity, evidence and a simple
+  dashboard turn raw alerts into a decision, and writing the incident
+  summary forces you to separate "attack happened" from "attack worked"
 
 ## Legal and ethical note
 

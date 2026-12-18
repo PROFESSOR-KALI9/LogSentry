@@ -13,6 +13,11 @@ Apache/Nginx web access logs — detects repeated SSH failures and repeated
 HTTP 401/403 responses from one IP, handles malformed lines gracefully,
 and can write `report.json` + `report.html` alert reports.
 
+Week 4: alerts in the report carry a severity rating and an evidence
+summary, and the hourly timeline includes successful logins too, so the
+single-page `dashboard.html` can visualise the whole run from
+`report.json`. See `INCIDENT.md` for the incident write-up.
+
 Usage:
     python logsentry.py test_bruteforce.log --threshold 5 --window 10
     python logsentry.py sample_auth.log sample_web.log --report-dir .
@@ -263,13 +268,46 @@ def find_web_alerts(entries, threshold=5, window_minutes=10):
     return alerts
 
 
+def alert_severity(count):
+    """Rate an alert by burst size: bigger burst, higher severity."""
+    if count >= 15:
+        return "critical"
+    if count >= 8:
+        return "high"
+    if count >= 5:
+        return "medium"
+    return "low"
+
+
+def alert_evidence(alert):
+    """One-line evidence summary behind an alert, for report/dashboard."""
+    first = alert["first_time"].strftime(TIMESTAMP_FORMAT)
+    last = alert["last_time"].strftime(TIMESTAMP_FORMAT)
+    if alert.get("kind") == "web_401_403":
+        paths = ", ".join(alert.get("paths", [])) or "unknown paths"
+        what = f"{alert['count']} refused (401/403) web requests"
+        return (f"{what} from {alert['ip']} to {paths} "
+                f"between {first} and {last}")
+    if alert["username"]:
+        who = f"user={alert['username']} from {alert['ip']}"
+    else:
+        who = f"multiple usernames from {alert['ip']}"
+    return (f"{alert['count']} failed logins for {who} "
+            f"between {first} and {last}")
+
+
 def build_report(entries, malformed, alerts, files):
     """Build the report dict written to report.json / report.html."""
     failures = [e for e in entries if e["status"] == "FAILED"]
     top_ips = Counter(e["ip"] for e in failures).most_common(10)
-    timeline = Counter(
+    failed_by_hour = Counter(
         e["time"].strftime("%Y-%m-%d %H:00") for e in failures
     )
+    success_by_hour = Counter(
+        e["time"].strftime("%Y-%m-%d %H:00")
+        for e in entries if e["status"] == "SUCCESS"
+    )
+    hours = sorted(set(failed_by_hour) | set(success_by_hour))
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "files": files,
@@ -284,6 +322,7 @@ def build_report(entries, malformed, alerts, files):
         "alerts": [
             {
                 "kind": a.get("kind", "failed_logins"),
+                "severity": alert_severity(a["count"]),
                 "username": a["username"],
                 "ip": a["ip"],
                 "count": a["count"],
@@ -291,6 +330,7 @@ def build_report(entries, malformed, alerts, files):
                 "first_seen": a["first_time"].strftime(TIMESTAMP_FORMAT),
                 "last_seen": a["last_time"].strftime(TIMESTAMP_FORMAT),
                 "paths": a.get("paths", []),
+                "evidence": alert_evidence(a),
             }
             for a in alerts
         ],
@@ -298,8 +338,14 @@ def build_report(entries, malformed, alerts, files):
             {"ip": ip, "failed_or_refused": count} for ip, count in top_ips
         ],
         "timeline_by_hour": [
-            {"hour": hour, "failed_or_refused": timeline[hour]}
-            for hour in sorted(timeline)
+            {
+                "hour": hour,
+                "failed_or_refused": failed_by_hour.get(hour, 0),
+                "successful": success_by_hour.get(hour, 0),
+                "total": failed_by_hour.get(hour, 0)
+                         + success_by_hour.get(hour, 0),
+            }
+            for hour in hours
         ],
     }
 
@@ -309,12 +355,14 @@ def render_report_html(report):
     esc = html.escape
     totals = report["totals"]
     alert_rows = "".join(
-        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-            esc(a["kind"]), esc(a["username"] or "-"), esc(a["ip"]),
-            a["count"], esc(a["first_seen"]),
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>"
+        "<td>{}</td><td>{}</td></tr>".format(
+            esc(a["kind"]), esc(a.get("severity", "-")),
+            esc(a["username"] or "-"), esc(a["ip"]),
+            a["count"], esc(a["first_seen"]), esc(a.get("evidence", "")),
         )
         for a in report["alerts"]
-    ) or '<tr><td colspan="5">No alerts</td></tr>'
+    ) or '<tr><td colspan="7">No alerts</td></tr>'
     ip_rows = "".join(
         f"<tr><td>{esc(r['ip'])}</td><td>{r['failed_or_refused']}</td></tr>"
         for r in report["top_offending_ips"]
@@ -336,8 +384,9 @@ padding:.4rem .8rem;text-align:left}}h1{{font-size:1.4rem}}</style></head>
 Failed/refused: {totals['failed_or_refused']} ·
 Malformed lines skipped: {totals['malformed_lines']} ·
 Alerts: {totals['alerts']}</p>
-<h2>Alerts</h2><table><tr><th>Kind</th><th>User</th><th>IP</th>
-<th>Count</th><th>First seen</th></tr>{alert_rows}</table>
+<h2>Alerts</h2><table><tr><th>Kind</th><th>Severity</th><th>User</th>
+<th>IP</th><th>Count</th><th>First seen</th><th>Evidence</th></tr>
+{alert_rows}</table>
 <h2>Top offending IPs</h2><table><tr><th>IP</th>
 <th>Failed/refused</th></tr>{ip_rows}</table>
 <h2>Timeline (failed/refused per hour)</h2><table><tr><th>Hour</th>
